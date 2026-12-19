@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (leave empty for tezz-latest)"
+        description: "Optional custom release tag (leave empty to auto-version as tezz-<gmsVersion>-b<run>-<sha>)"
         required: false
-        default: "tezz-latest"
+        default: ""
 
 jobs:
   release:
@@ -100,25 +100,35 @@ jobs:
       - name: "Resolve release tag"
         id: tag
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag }}" ]; then
-            echo "name=${{ github.event.inputs.tag }}" >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
-          else
-            echo "name=tezz-latest" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          GMS_VER="$(sed -n 's/^def gmsVersion = "\([^"]*\)".*/\1/p' build.gradle | head -n 1)"
+          if [ -z "$GMS_VER" ]; then
+            GMS_VER="0.0.0"
           fi
+          SHORT_SHA="$(echo "${{ github.sha }}" | cut -c1-7)"
+          if [ -n "${{ github.event.inputs.tag }}" ]; then
+            TAG_NAME="${{ github.event.inputs.tag }}"
+          else
+            TAG_NAME="tezz-${GMS_VER}-b${{ github.run_number }}-${SHORT_SHA}"
+          fi
+          echo "name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "gms_version=$GMS_VER" >> "$GITHUB_OUTPUT"
+          mv dist/com.google.android.gms-tezz-release.apk "dist/com.google.android.gms-${TAG_NAME}.apk"
 
       - name: "Publish GitHub Release"
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.name }}
-          name: "Tezz GmsCore (${{ steps.tag.outputs.name }})"
+          target_commitish: ${{ github.sha }}
+          name: "Tezz GmsCore v${{ steps.tag.outputs.gms_version }} (${{ steps.tag.outputs.name }})"
           body: |
-            Automated release build from branch `tezz-flavor` (commit `${{ github.sha }}`).
+            Manual release build from branch `tezz-flavor` (commit `${{ github.sha }}`).
 
+            - GMS Version: `${{ steps.tag.outputs.gms_version }}`
+            - Release Tag: `${{ steps.tag.outputs.name }}`
             - Variant: `vtmDefaultRelease` (`com.google.android.gms`)
             - Includes Android 14+ read-only (`setReadOnly()`) fix for DroidGuard cache APKs.
             - Signing: `${{ steps.sign.outputs.signed_with }}` (set `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` secrets for a stable signing key).
-          files: dist/com.google.android.gms-tezz-release.apk
+          files: dist/com.google.android.gms-${{ steps.tag.outputs.name }}.apk
           prerelease: false
           make_latest: true
