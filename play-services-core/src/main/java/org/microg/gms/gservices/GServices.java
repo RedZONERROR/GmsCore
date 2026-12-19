@@ -20,6 +20,7 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Binder;
 
 public class GServices {
     public static final Uri CONTENT_URI = Uri.parse("content://com.google.android.gsf.gservices");
@@ -30,7 +31,12 @@ public class GServices {
         ContentValues values = new ContentValues();
         values.put("name", key);
         values.put("value", value);
-        return resolver.update(MAIN_URI, values, null, null);
+        long identity = Binder.clearCallingIdentity();
+        try {
+            return resolver.update(MAIN_URI, values, null, null);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
     }
 
     public static String getString(ContentResolver resolver, String key) {
@@ -39,7 +45,13 @@ public class GServices {
 
     public static String getString(ContentResolver resolver, String key, String defaultValue) {
         String result = defaultValue;
-        Cursor cursor = resolver.query(CONTENT_URI, null, null, new String[]{key}, null);
+        Cursor cursor;
+        long identity = Binder.clearCallingIdentity();
+        try {
+            cursor = resolver.query(CONTENT_URI, null, null, new String[]{key}, null);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+        }
         if (cursor != null) {
             if (cursor.moveToNext()) {
                 result = cursor.getString(1);
