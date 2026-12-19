@@ -2,6 +2,7 @@ package org.microg.vending.billing
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.Binder
 
 // TODO: Move
 object GServices {
@@ -9,7 +10,12 @@ object GServices {
 
     fun getString(resolver: ContentResolver, key: String, defaultValue: String?): String? {
         var result = defaultValue
-        val cursor = resolver.query(CONTENT_URI, null, null, arrayOf(key), null)
+        val identity = Binder.clearCallingIdentity()
+        val cursor = try {
+            resolver.query(CONTENT_URI, null, null, arrayOf(key), null)
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
         cursor?.use {
             if (cursor.moveToNext()) {
                 result = cursor.getString(1)
