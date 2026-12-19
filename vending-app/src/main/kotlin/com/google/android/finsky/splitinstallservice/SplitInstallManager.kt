@@ -68,7 +68,7 @@ class SplitInstallManager(val context: Context) {
             val authData = runCatching { withContext(Dispatchers.IO) {
                 AuthManager.getAuthData(context)
             } }.getOrNull()
-            Log.v(TAG, "splitInstallFlow oauthToken: $authData")
+            Log.v(TAG, "splitInstallFlow authToken present=${!authData?.authToken.isNullOrEmpty()}")
             if (authData?.authToken.isNullOrEmpty()) return false
             authData!!
 

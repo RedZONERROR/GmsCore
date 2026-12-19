@@ -132,33 +132,39 @@ class LicensingService : Service() {
             if (accounts.isEmpty()) {
                 handleNoAccounts(packageName, packageManager)
                 return null
-            } else for (account: Account in accounts) {
-
-                lastResponse = httpClient.checkLicense(
-                    account, accountManager, androidId, packageInfo, packageName, request
-                )
-
-                if (lastResponse.result == LICENSED) {
-                    return lastResponse;
-                }
-            }
-
-            // Attempt to acquire license if app is free ("auto-purchase")
-            if (isLicensingPurchaseFreeAppsEnabled(this@LicensingService)) {
-                Log.d(TAG, "Attempting to acquire license for free app $packageName")
-                val firstAccount = accounts[0]
-                if (httpClient.acquireFreeAppLicense(
-                        this@LicensingService,
-                        firstAccount,
-                        packageName
-                    )
-                ) {
+            } else try {
+                for (account: Account in accounts) {
                     lastResponse = httpClient.checkLicense(
-                        firstAccount, accountManager, androidId, packageInfo, packageName, request
+                        account, accountManager, androidId, packageInfo, packageName, request
                     )
+
+                    if (lastResponse.result == LICENSED) {
+                        return lastResponse
+                    }
                 }
-            } else {
-                Log.d(TAG, "Not auto-purchasing $packageName as it is disabled by the user")
+
+                // Attempt to acquire license if app is free ("auto-purchase")
+                if (isLicensingPurchaseFreeAppsEnabled(this@LicensingService)) {
+                    Log.d(TAG, "Attempting to acquire license for free app $packageName")
+                    val firstAccount = accounts[0]
+                    if (httpClient.acquireFreeAppLicense(
+                            this@LicensingService,
+                            firstAccount,
+                            packageName
+                        )
+                    ) {
+                        lastResponse = httpClient.checkLicense(
+                            firstAccount, accountManager, androidId, packageInfo, packageName, request
+                        )
+                    }
+                } else {
+                    Log.d(TAG, "Not auto-purchasing $packageName as it is disabled by the user")
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "License check failed for $packageName", e)
+                return ErrorResponse(ERROR_CONTACTING_SERVER)
             }
 
             return lastResponse
