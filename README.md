@@ -9,6 +9,10 @@ microG Services is a FLOSS (Free/Libre Open Source Software) framework to allow 
 
 ### Please refer to the [wiki](https://github.com/microg/GmsCore/wiki) for downloads and instructions
 
+## Tezz Flavor
+
+Custom patches, release workflow details, and upstream sync notes for the `tezz-flavor` branch are documented in [TEZZ_CHANGES.md](TEZZ_CHANGES.md).
+
 ## Translations
 
 If you'd like to help translate microG, take a look at [TRANSLATION](TRANSLATION.md).

@@ -1,0 +1,51 @@
+# Tezz Flavor Changes (`tezz-flavor`)
+
+This document tracks all custom changes maintained on the `tezz-flavor` branch on top of upstream [`microg/GmsCore`](https://github.com/microg/GmsCore).
+
+The `master` branch is kept clean as an unmodified mirror of upstream so updates can be merged or rebased cleanly.
+
+---
+
+## Summary of Changes vs. Upstream `master`
+
+| Area | File(s) | Commit(s) | Change & Reason |
+| --- | --- | --- | --- |
+| **DroidGuard (Android 14+)** | `play-services-droidguard/src/main/kotlin/org/microg/gms/droidguard/HandleProxyFactory.kt`<br>`play-services-droidguard/core/src/main/kotlin/org/microg/gms/droidguard/core/NetworkHandleProxyFactory.kt` | `4b22a84` | Calls `apkFile.setReadOnly()` after renaming/downloading `the.apk` and before `DexClassLoader` loads it, preventing Android 14+ `SecurityException: Writable dex file ... is not allowed`. |
+| **DroidGuard (Cache Timestamp)** | `play-services-droidguard/src/main/kotlin/org/microg/gms/droidguard/HandleProxyFactory.kt` | `cfb8745` | Makes `updateCacheTimestamp(vmKey)` non-fatal: ensures the VM cache dir exists and logs `Log.w(...)` instead of throwing when `createNewFile()`, `setLastModified()`, or an `IOException` fails. Prevents the first DroidGuard request from falling back to `DGFallback` (`NotImplementedError`). |
+| **Display Name Rebranding** | `play-services-core/src/main/res/values/strings.xml`<br>`vending-app/src/main/res/values/strings.xml` | `252adc5` | Changes display strings only (`gms_app_name` → `Tezz GMS`, `gms_settings_name` → `Tezz GMS Settings`, `app_name` → `Tezz GMS Companion`). Package names (`com.google.android.gms`, `com.android.vending`) are unchanged. |
+| **Manual Release Workflow** | `.github/workflows/release-tezz.yml` | `4b22a84`, `b404c64`, `71404b2`, `6c1127c`, `3b11e75` | Manual (`workflow_dispatch` only) workflow that builds, signs with a persistent keystore, and publishes both GMS (`play-services-core:assembleVtmDefaultRelease`) and Vending (`vending-app:assembleDefaultRelease`) APKs with auto-versioned release tags (`tezz-<gmsVersion>-b<run>-<sha>`) and stable download asset names. |
+| **Upstream Workflows Disabled** | `.github/workflows/build.yml`<br>`.github/workflows/dependency-submission.yml` | `2e7a4fa` | Converted to `workflow_dispatch` only so upstream CI does not auto-run or fail on push to `tezz-flavor`. |
+
+---
+
+## Release Downloads & Secrets
+
+**Stable latest download URLs:**
+- GMS: `https://github.com/RedZONERROR/GmsCore/releases/latest/download/com.google.android.gms-tezz.apk`
+- Vending: `https://github.com/RedZONERROR/GmsCore/releases/latest/download/com.android.vending-tezz.apk`
+
+**Required GitHub Actions repository secrets (for `.github/workflows/release-tezz.yml`):**
+- `KEYSTORE_BASE64`
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS`
+- `KEY_PASSWORD`
+
+---
+
+## Syncing with Upstream `microg/GmsCore`
+
+1. Update the clean `master` branch from upstream:
+   ```bash
+   git fetch upstream
+   git checkout master
+   git merge upstream/master
+   git push origin master
+   ```
+2. Rebase or merge `master` into `tezz-flavor`:
+   ```bash
+   git checkout tezz-flavor
+   git merge master
+   ```
+3. Verify the 7 files listed above still contain the Tezz changes (especially `apkFile.setReadOnly()` and non-fatal `updateCacheTimestamp()` in DroidGuard, plus `workflow_dispatch` in upstream workflows).
+4. Update the table in this file if any new custom patch is added.
+5. Push `tezz-flavor` and manually trigger **Build & Publish Tezz GmsCore Release** in GitHub Actions.
