@@ -9,6 +9,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.Parcelable
+import android.util.Log
 import androidx.annotation.GuardedBy
 import dalvik.system.DexClassLoader
 import java.io.File
@@ -58,15 +59,20 @@ open class HandleProxyFactory(private val context: Context) {
 
     protected fun updateCacheTimestamp(vmKey: String) {
         try {
-            val timestampFile = File(getCacheDir(vmKey), "t")
+            val cacheDir = getCacheDir(vmKey)
+            if (!cacheDir.exists()) {
+                cacheDir.mkdirs()
+            }
+            val timestampFile = File(cacheDir, "t")
             if (!timestampFile.exists() && !timestampFile.createNewFile()) {
-                throw Exception("Failed to touch last-used file for $vmKey.")
+                Log.w("HandleProxyFactory", "Failed to touch last-used file for $vmKey.")
+                return
             }
             if (!timestampFile.setLastModified(System.currentTimeMillis())) {
-                throw Exception("Failed to update last-used timestamp for $vmKey.")
+                Log.w("HandleProxyFactory", "Failed to update last-used timestamp for $vmKey.")
             }
         } catch (e: IOException) {
-            throw Exception("Failed to touch last-used file for $vmKey.")
+            Log.w("HandleProxyFactory", "Failed to touch last-used file for $vmKey.", e)
         }
     }
 
