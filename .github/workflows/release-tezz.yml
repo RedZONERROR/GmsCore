@@ -13,12 +13,24 @@ on:
 
 jobs:
   release:
-    name: "Build & Publish VtmDefaultRelease"
+    name: "Build & Publish GMS + Vending (Release)"
     runs-on: ubuntu-latest
     env:
       GRADLE_MICROG_VERSION_WITHOUT_GIT: 1
 
     steps:
+      - name: "Verify signing secrets"
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing signing secrets. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
       - name: "Free disk space"
         run: |
           sudo rm -rf /opt/hostedtoolcache/CodeQL
@@ -37,74 +49,17 @@ jobs:
       - name: "Setup Gradle"
         uses: gradle/actions/setup-gradle@v4
 
-      - name: "Build GmsCore (VtmDefaultRelease)"
-        run: ./gradlew :play-services-core:assembleVtmDefaultRelease --no-daemon
-
-      - name: "Sign release APK"
-        id: sign
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          APK_DIR="play-services-core/build/outputs/apk/vtmDefault/release"
-          RAW_APK="$(find "$APK_DIR" -maxdepth 1 -name '*.apk' | head -n 1)"
-          if [ -z "$RAW_APK" ]; then
-            echo "ERROR: No APK found in $APK_DIR"
-            exit 1
-          fi
-          mkdir -p dist
-          OUT_APK="dist/com.google.android.gms-tezz-release.apk"
-
-          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
-          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
-          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
-
-          ALIGNED_APK="dist/aligned.apk"
-          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
-
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/release.jks
-            "$APKSIGNER" sign \
-              --ks /tmp/release.jks \
-              --ks-pass "env:KEYSTORE_PASSWORD" \
-              --ks-key-alias "$KEY_ALIAS" \
-              --key-pass "env:KEY_PASSWORD" \
-              --out "$OUT_APK" \
-              "$ALIGNED_APK"
-            rm -f /tmp/release.jks
-            echo "signed_with=custom-keystore" >> "$GITHUB_OUTPUT"
-          else
-            # Fallback to a temporary signing key so the published APK is directly installable.
-            keytool -genkeypair -v \
-              -keystore /tmp/fallback.jks \
-              -alias tezz \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass android -keypass android \
-              -dname "CN=TezzGmsCore, OU=Dev, O=RedZONERROR, C=US"
-            "$APKSIGNER" sign \
-              --ks /tmp/fallback.jks \
-              --ks-pass pass:android \
-              --ks-key-alias tezz \
-              --key-pass pass:android \
-              --out "$OUT_APK" \
-              "$ALIGNED_APK"
-            rm -f /tmp/fallback.jks
-            echo "signed_with=temporary-key" >> "$GITHUB_OUTPUT"
-          fi
-          rm -f "$ALIGNED_APK"
-          ls -lh "$OUT_APK"
+      - name: "Build GmsCore + Vending APKs"
+        run: ./gradlew :play-services-core:assembleVtmDefaultRelease :vending-app:assembleDefaultRelease --no-daemon
 
       - name: "Resolve release tag"
         id: tag
         run: |
           set -euo pipefail
           GMS_VER="$(sed -n 's/^def gmsVersion = "\([^"]*\)".*/\1/p' build.gradle | head -n 1)"
-          if [ -z "$GMS_VER" ]; then
-            GMS_VER="0.0.0"
-          fi
+          VENDING_VER="$(sed -n 's/^def vendingVersion = "\([^"]*\)".*/\1/p' build.gradle | head -n 1)"
+          [ -n "$GMS_VER" ] || GMS_VER="0.0.0"
+          [ -n "$VENDING_VER" ] || VENDING_VER="0.0.0"
           SHORT_SHA="$(echo "${{ github.sha }}" | cut -c1-7)"
           if [ -n "${{ github.event.inputs.tag }}" ]; then
             TAG_NAME="${{ github.event.inputs.tag }}"
@@ -113,7 +68,51 @@ jobs:
           fi
           echo "name=$TAG_NAME" >> "$GITHUB_OUTPUT"
           echo "gms_version=$GMS_VER" >> "$GITHUB_OUTPUT"
-          mv dist/com.google.android.gms-tezz-release.apk "dist/com.google.android.gms-${TAG_NAME}.apk"
+          echo "vending_version=$VENDING_VER" >> "$GITHUB_OUTPUT"
+
+      - name: "Align and sign release APKs"
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          TAG_NAME: ${{ steps.tag.outputs.name }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+
+          mkdir -p dist
+          echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/release.jks
+
+          sign_apk() {
+            local src_dir="$1"
+            local out_name="$2"
+            local raw_apk
+            raw_apk="$(find "$src_dir" -maxdepth 1 -name '*.apk' | head -n 1)"
+            if [ -z "$raw_apk" ]; then
+              echo "::error::No APK found in $src_dir"
+              rm -f /tmp/release.jks
+              exit 1
+            fi
+            local aligned="/tmp/aligned-${out_name}"
+            "$ZIPALIGN" -f -p 4 "$raw_apk" "$aligned"
+            "$APKSIGNER" sign \
+              --ks /tmp/release.jks \
+              --ks-pass "env:KEYSTORE_PASSWORD" \
+              --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "env:KEY_PASSWORD" \
+              --out "dist/${out_name}" \
+              "$aligned"
+            rm -f "$aligned"
+          }
+
+          sign_apk "play-services-core/build/outputs/apk/vtmDefault/release" "com.google.android.gms-${TAG_NAME}.apk"
+          sign_apk "vending-app/build/outputs/apk/default/release" "com.android.vending-${TAG_NAME}.apk"
+
+          rm -f /tmp/release.jks
+          ls -lh dist/
 
       - name: "Publish GitHub Release"
         uses: softprops/action-gh-release@v2
@@ -124,11 +123,14 @@ jobs:
           body: |
             Manual release build from branch `tezz-flavor` (commit `${{ github.sha }}`).
 
-            - GMS Version: `${{ steps.tag.outputs.gms_version }}`
+            - GMS Version: `${{ steps.tag.outputs.gms_version }}` (`com.google.android.gms-${{ steps.tag.outputs.name }}.apk`)
+            - Vending Version: `${{ steps.tag.outputs.vending_version }}` (`com.android.vending-${{ steps.tag.outputs.name }}.apk`)
             - Release Tag: `${{ steps.tag.outputs.name }}`
-            - Variant: `vtmDefaultRelease` (`com.google.android.gms`)
+            - Variant: `vtmDefaultRelease` + `vending-app` `defaultRelease`
             - Includes Android 14+ read-only (`setReadOnly()`) fix for DroidGuard cache APKs.
-            - Signing: `${{ steps.sign.outputs.signed_with }}` (set `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` secrets for a stable signing key).
-          files: dist/com.google.android.gms-${{ steps.tag.outputs.name }}.apk
+            - Signed with persistent repository keystore.
+          files: |
+            dist/com.google.android.gms-${{ steps.tag.outputs.name }}.apk
+            dist/com.android.vending-${{ steps.tag.outputs.name }}.apk
           prerelease: false
           make_latest: true
