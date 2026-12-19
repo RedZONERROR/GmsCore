@@ -141,7 +141,9 @@ class NetworkHandleProxyFactory(private val context: Context) : HandleProxyFacto
             temp.parentFile!!.mkdirs()
             temp.writeBytes(response.content!!.toByteArray())
             getOptDir(vmKey).mkdirs()
-            temp.renameTo(getTheApkFile(vmKey))
+            val apkFile = getTheApkFile(vmKey)
+            temp.renameTo(apkFile)
+            apkFile.setReadOnly()
             updateCacheTimestamp(vmKey)
             if (!isValidCache(vmKey)) {
                 getCacheDir(vmKey).deleteRecursively()

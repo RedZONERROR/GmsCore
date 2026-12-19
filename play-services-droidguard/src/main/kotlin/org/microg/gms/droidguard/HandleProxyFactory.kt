@@ -31,7 +31,9 @@ open class HandleProxyFactory(private val context: Context) {
             temp.writeBytes(auIs.readBytes())
             auIs.close()
             getOptDir(vmKey).mkdirs()
-            temp.renameTo(getTheApkFile(vmKey))
+            val apkFile = getTheApkFile(vmKey)
+            temp.renameTo(apkFile)
+            apkFile.setReadOnly()
             updateCacheTimestamp(vmKey)
             if (!isValidCache(vmKey)) {
                 getCacheDir(vmKey).deleteRecursively()
@@ -89,7 +91,9 @@ open class HandleProxyFactory(private val context: Context) {
                 getCacheDir(vmKey).deleteRecursively()
                 throw ClassNotFoundException("APK signature verification failed")
             }
-            val loader = DexClassLoader(getTheApkFile(vmKey).absolutePath, getOptDir(vmKey).absolutePath, null, context.classLoader)
+            val apkFile = getTheApkFile(vmKey)
+            apkFile.setReadOnly()
+            val loader = DexClassLoader(apkFile.absolutePath, getOptDir(vmKey).absolutePath, null, context.classLoader)
             val clazz = loader.loadClass(CLASS_NAME)
             CLASS_MAP[vmKey] = clazz
             return clazz
