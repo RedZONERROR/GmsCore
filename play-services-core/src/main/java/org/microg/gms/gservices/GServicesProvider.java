@@ -103,8 +103,7 @@ public class GServicesProvider extends ContentProvider {
      *     </li>
      * </ul>
      */
-    private boolean callerHasReadPermissionRequested() {
-        String packageName = getCallingPackage();
+    private boolean packageRequestsReadPermission(String packageName) {
         if (packageName == null) return false;
         try {
             String[] requestedPermissions = getContext().getPackageManager().getPackageInfo(packageName, PackageManager.GET_PERMISSIONS).requestedPermissions;
@@ -112,6 +111,21 @@ public class GServicesProvider extends ContentProvider {
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
+    }
+
+    private boolean callerHasReadPermissionRequested() {
+        if (packageRequestsReadPermission(getCallingPackage())) {
+            return true;
+        }
+        String[] packages = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
+        if (packages != null) {
+            for (String pkg : packages) {
+                if (packageRequestsReadPermission(pkg)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override
