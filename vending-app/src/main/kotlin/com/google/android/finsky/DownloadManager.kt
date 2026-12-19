@@ -24,6 +24,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.Action
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
+import androidx.core.content.ContextCompat
 import com.android.vending.R
 import com.google.android.finsky.assetmoduleservice.DownloadData
 import com.google.android.finsky.assetmoduleservice.getChunkFile
@@ -69,7 +70,7 @@ class DownloadManager(private val context: Context) {
     init {
         createNotificationChannel()
         val filter = IntentFilter(CANCEL_ACTION)
-        context.registerReceiver(cancelReceiver, filter)
+        ContextCompat.registerReceiver(context, cancelReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     private fun createNotificationChannel() {
@@ -88,6 +89,7 @@ class DownloadManager(private val context: Context) {
 
     private fun initNotification(moduleName: String, packageName: String) {
         val cancelIntent = Intent(CANCEL_ACTION).apply {
+            setPackage(context.packageName)
             putExtra(KEY_MODULE_NAME, moduleName)
         }
         val cancelPendingIntent = PendingIntentCompat.getBroadcast(
