@@ -10,11 +10,6 @@ on:
         description: "Release tag (leave empty for tezz-latest)"
         required: false
         default: "tezz-latest"
-  push:
-    branches:
-      - tezz-flavor
-    tags:
-      - "tezz-*"
 
 jobs:
   release:
