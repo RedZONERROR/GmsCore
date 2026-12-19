@@ -108,8 +108,8 @@ jobs:
             rm -f "$aligned"
           }
 
-          sign_apk "play-services-core/build/outputs/apk/vtmDefault/release" "com.google.android.gms-${TAG_NAME}.apk"
-          sign_apk "vending-app/build/outputs/apk/default/release" "com.android.vending-${TAG_NAME}.apk"
+          sign_apk "play-services-core/build/outputs/apk/vtmDefault/release" "com.google.android.gms-tezz.apk"
+          sign_apk "vending-app/build/outputs/apk/default/release" "com.android.vending-tezz.apk"
 
           rm -f /tmp/release.jks
           ls -lh dist/
@@ -123,14 +123,14 @@ jobs:
           body: |
             Manual release build from branch `tezz-flavor` (commit `${{ github.sha }}`).
 
-            - GMS Version: `${{ steps.tag.outputs.gms_version }}` (`com.google.android.gms-${{ steps.tag.outputs.name }}.apk`)
-            - Vending Version: `${{ steps.tag.outputs.vending_version }}` (`com.android.vending-${{ steps.tag.outputs.name }}.apk`)
+            - GMS Version: `${{ steps.tag.outputs.gms_version }}` (`com.google.android.gms-tezz.apk`)
+            - Vending Version: `${{ steps.tag.outputs.vending_version }}` (`com.android.vending-tezz.apk`)
             - Release Tag: `${{ steps.tag.outputs.name }}`
             - Variant: `vtmDefaultRelease` + `vending-app` `defaultRelease`
             - Includes Android 14+ read-only (`setReadOnly()`) fix for DroidGuard cache APKs.
             - Signed with persistent repository keystore.
           files: |
-            dist/com.google.android.gms-${{ steps.tag.outputs.name }}.apk
-            dist/com.android.vending-${{ steps.tag.outputs.name }}.apk
+            dist/com.google.android.gms-tezz.apk
+            dist/com.android.vending-tezz.apk
           prerelease: false
           make_latest: true
