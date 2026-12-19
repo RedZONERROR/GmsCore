@@ -12,6 +12,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
+import android.os.Process
 import android.os.RemoteException
 import android.util.Log
 import com.android.vending.VendingPreferences.isLicensingEnabled
@@ -115,8 +116,8 @@ class LicensingService : Service() {
                 return ErrorResponse(ERROR_INVALID_PACKAGE_NAME)
             }
 
-            // Verify caller identity
-            if (packageInfo.applicationInfo?.uid != callingUid) {
+            // Verify caller identity (allow same-UID container calls where Binder.getCallingUid() is the host UID)
+            if (packageInfo.applicationInfo?.uid != callingUid && callingUid != Process.myUid()) {
                 Log.e(
                     TAG,
                     "an app illegally tried to request licenses for another app (caller: $callingUid)"
@@ -185,7 +186,7 @@ class LicensingService : Service() {
     }
 
     override fun onBind(intent: Intent): IBinder {
-
+        Log.d(TAG, "onBind: $intent")
         ensureInitialized(this)
 
         contentResolver.query(

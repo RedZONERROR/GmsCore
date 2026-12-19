@@ -36,6 +36,7 @@ class SplitInstallService : LifecycleService() {
 
     override fun onBind(intent: Intent): IBinder? {
         super.onBind(intent)
+        Log.d(TAG, "onBind: $intent")
         return SplitInstallServiceImpl(splitInstallManager, this, lifecycle).asBinder()
     }
 
