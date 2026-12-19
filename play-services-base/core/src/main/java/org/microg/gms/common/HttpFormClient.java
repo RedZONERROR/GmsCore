@@ -80,7 +80,7 @@ public class HttpFormClient {
             }
         }
 
-        Log.d(TAG, "-- Request --\n" + content);
+        Log.d(TAG, "-- Request --\n" + redactParams(content.toString()));
         String replace = content.toString().trim().replace("\n", "");
         OutputStream os = connection.getOutputStream();
         os.write(replace.trim().getBytes());
@@ -97,8 +97,72 @@ public class HttpFormClient {
         }
 
         String result = new String(Utils.readStreamToEnd(connection.getInputStream()));
-        Log.d(TAG, "-- Response --\n" + result);
+        Log.d(TAG, "-- Response --\n" + redactLines(result));
         return parseResponse(tClass, connection, result);
+    }
+
+    private static boolean isSensitiveKey(String key) {
+        if (key == null) return false;
+        switch (key.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "token":
+            case "auth":
+            case "passwd":
+            case "encryptedpasswd":
+            case "sid":
+            case "lsid":
+            case "oauth_token":
+            case "access_token":
+            case "refresh_token":
+            case "master_token":
+            case "id_token":
+            case "consentdata":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static String redactLine(String line) {
+        int eq = line.indexOf('=');
+        if (eq <= 0) return line;
+        String key = line.substring(0, eq);
+        String val = line.substring(eq + 1);
+        if (isSensitiveKey(key) || val.startsWith("ya29.") || val.startsWith("aas_et/")) {
+            return key + "=[REDACTED len=" + val.trim().length() + "]";
+        }
+        return line;
+    }
+
+    private static String redactLines(String body) {
+        if (body == null || body.isEmpty()) return "";
+        String[] lines = body.split("\n");
+        StringBuilder sb = new StringBuilder(body.length());
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) sb.append('\n');
+            sb.append(redactLine(lines[i]));
+        }
+        return sb.toString();
+    }
+
+    private static String redactParams(String body) {
+        if (body == null || body.isEmpty()) return "";
+        String[] parts = body.split("&");
+        StringBuilder sb = new StringBuilder(body.length());
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) sb.append('&');
+            String part = parts[i];
+            int eq = part.indexOf('=');
+            if (eq > 0) {
+                String key = part.substring(0, eq);
+                String val = part.substring(eq + 1);
+                if (isSensitiveKey(key) || val.startsWith("ya29.") || val.startsWith("aas_et%2F") || val.startsWith("aas_et/")) {
+                    sb.append(key).append("=[REDACTED len=").append(val.length()).append(']');
+                    continue;
+                }
+            }
+            sb.append(part);
+        }
+        return sb.toString();
     }
 
     private static String valueFromBoolVal(String value, Boolean boolVal, boolean truePresent, boolean falsePresent) {
@@ -160,7 +224,7 @@ public class HttpFormClient {
                 Log.w(TAG, e);
             }
             if (!matched) {
-                Log.w(TAG, "Response line '" + s + "' not processed");
+                Log.w(TAG, "Response line '" + redactLine(s) + "' not processed");
             }
         }
         for (Field field : tClass.getDeclaredFields()) {

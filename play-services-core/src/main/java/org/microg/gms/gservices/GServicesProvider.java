@@ -65,23 +65,51 @@ public class GServicesProvider extends ContentProvider {
         return true;
     }
 
+    private boolean isGooglePackage(String packageName) {
+        if (packageName == null) return false;
+        PackageManager packageManager = getContext().getPackageManager();
+        return new ExtendedPackageInfo(packageManager, packageName).isGooglePackage();
+    }
+
     private boolean callerIsGoogle() {
         try {
-            String packageName = getCallingPackage();
-            if (packageName == null) return false;
-            PackageManager packageManager = getContext().getPackageManager();
-            return new ExtendedPackageInfo(packageManager, packageName).isGooglePackage();
+            if (isGooglePackage(getCallingPackage())) {
+                return true;
+            }
+            String[] packages = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
+            if (packages != null) {
+                for (String pkg : packages) {
+                    if (isGooglePackage(pkg)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         } catch (Exception e) {
             return false;
         }
     }
 
+    private boolean isOwnerPackage(String packageName) {
+        if (packageName == null) return false;
+        DevicePolicyManager devicePolicyManager = ContextCompat.getSystemService(getContext(), DevicePolicyManager.class);
+        return devicePolicyManager.isDeviceOwnerApp(packageName) || (SDK_INT >= 21 && devicePolicyManager.isProfileOwnerApp(packageName));
+    }
+
     private boolean callerIsOwner() {
         try {
-            String packageName = getCallingPackage();
-            if (packageName == null) return false;
-            DevicePolicyManager devicePolicyManager = ContextCompat.getSystemService(getContext(), DevicePolicyManager.class);
-            return devicePolicyManager.isDeviceOwnerApp(packageName) || (SDK_INT >= 21 && devicePolicyManager.isProfileOwnerApp(packageName));
+            if (isOwnerPackage(getCallingPackage())) {
+                return true;
+            }
+            String[] packages = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
+            if (packages != null) {
+                for (String pkg : packages) {
+                    if (isOwnerPackage(pkg)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         } catch (Exception e) {
             return false;
         }
