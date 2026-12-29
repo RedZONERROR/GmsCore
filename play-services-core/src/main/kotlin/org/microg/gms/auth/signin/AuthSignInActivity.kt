@@ -153,6 +153,7 @@ class AuthSignInActivity : AppCompatActivity() {
             }
         }
         setContentView(binding.root)
+        applyResponsiveDialogWindow()
     }
 
     private fun showSignInConfirm(packageName: String, account: Account) {
@@ -176,6 +177,20 @@ class AuthSignInActivity : AppCompatActivity() {
             }
         }
         setContentView(binding.root)
+        applyResponsiveDialogWindow()
+    }
+
+    private fun applyResponsiveDialogWindow() {
+        val win = window ?: return
+        val dm = resources.displayMetrics
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            val maxW = (720f * dm.density).toInt()
+            val targetW = (dm.widthPixels * 0.84f).toInt().coerceAtMost(maxW)
+            win.setLayout(targetW, ViewGroup.LayoutParams.WRAP_CONTENT)
+        } else {
+            val targetW = (dm.widthPixels * 0.90f).toInt()
+            win.setLayout(targetW, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
     }
 
     private suspend fun signIn(account: Account) {
