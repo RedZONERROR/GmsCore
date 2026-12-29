@@ -151,7 +151,7 @@ class SettingsProvider : ContentProvider() {
 
     private fun queryCheckIn(p: Array<out String>): Cursor = MatrixCursor(p).addRow(p) { key ->
         when (key) {
-            CheckIn.ENABLED -> getSettingsBoolean(key, false)
+            CheckIn.ENABLED -> getSettingsBoolean(key, true)
             CheckIn.ANDROID_ID -> checkInPrefs.getLong(key, 0)
             CheckIn.DIGEST -> checkInPrefs.getString(key, CheckIn.INITIAL_DIGEST)
                 ?: CheckIn.INITIAL_DIGEST
@@ -196,7 +196,7 @@ class SettingsProvider : ContentProvider() {
 
     private fun queryGcm(p: Array<out String>): Cursor = MatrixCursor(p).addRow(p) { key ->
         when (key) {
-            Gcm.ENABLE_GCM -> getSettingsBoolean(key, false)
+            Gcm.ENABLE_GCM -> getSettingsBoolean(key, true)
             Gcm.FULL_LOG -> getSettingsBoolean(key, true)
             Gcm.CONFIRM_NEW_APPS -> getSettingsBoolean(key, false)
 

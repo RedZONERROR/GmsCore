@@ -100,6 +100,8 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
                 account = GamesConfigurationService.getDefaultAccount(context, GAMES_PACKAGE_NAME)
                     ?: AccountManager.get(context).getAccountsByType(AuthConstants.DEFAULT_ACCOUNT_TYPE).find { targetAccount ->
                         checkAccountAuthStatus(context, packageName, arrayListOf(Scope(Scopes.GAMES_LITE)), targetAccount)
+                            || AuthManager(context, targetAccount.name, packageName, "oauth2:${Scopes.GAMES_LITE}").isPermitted
+                            || AuthPrefs.isTrustGooglePermitted(context)
                     }
             }
             if (account == null) {
@@ -109,7 +111,7 @@ class GamesConnectServiceImpl(val context: Context, override val lifecycle: Life
             Log.d(TAG, "autoSelectLogin: account: ${account.name}")
             val authManager = AuthManager(context, account.name, packageName, "oauth2:${Scopes.GAMES_LITE}")
             if (!authManager.isPermitted && !AuthPrefs.isTrustGooglePermitted(context)) return false
-            val performGamesSignInStatus = performGamesSignIn(context, packageName, account)
+            val performGamesSignInStatus = performGamesSignIn(context, packageName, account, permitted = true)
             if (performGamesSignInStatus) {
                 GamesConfigurationService.setDefaultAccount(context, packageName, account)
             }
